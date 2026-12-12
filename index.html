@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tugas Kuliah</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{--bg:#EEF2F8;--kartu:#fff;--ink:#16213E;--muted:#5B6783;--garis:#D5DCEA;--aksen:#3345D1;--ok:#23825F;--telat:#C23B3B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:40px 20px 80px}
+h1{font:700 2.4rem/1.1 'Bricolage Grotesque',sans-serif;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 28px}
+h2{font:700 1.15rem 'Bricolage Grotesque',sans-serif;margin:32px 0 10px}
+h2 small{color:var(--muted);font-weight:500}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--kartu);border:1px solid var(--garis);border-radius:12px;padding:16px}
+.penuh{grid-column:1/-1}
+input{font:inherit;padding:10px 12px;border:1px solid var(--garis);border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+input:focus,button:focus-visible{outline:2px solid var(--aksen);outline-offset:2px}
+.btn{font:600 1rem Figtree,sans-serif;background:var(--aksen);color:#fff;border:0;border-radius:8px;padding:11px 16px;cursor:pointer}
+ul{list-style:none;margin:0;padding:0;border:1px solid var(--garis);border-radius:12px;background:var(--kartu);overflow:hidden}
+.item{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--garis)}
+.item:last-child{border-bottom:0}
+.cek{width:28px;height:28px;border-radius:50%;border:2px solid var(--aksen);background:#fff;color:#fff;font-size:15px;cursor:pointer;display:grid;place-items:center;padding:0;flex:none}
+.done .cek{background:var(--ok);border-color:var(--ok)}
+.isi{flex:1;display:flex;flex-direction:column;min-width:0}
+.judul{font-weight:600;overflow-wrap:anywhere}
+.done .judul{text-decoration:line-through;color:var(--muted)}
+.meta{font-size:.875rem;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+.telat{color:var(--telat);font-weight:600}
+.hapus{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:.875rem;padding:6px}
+.hapus:hover{color:var(--telat)}
+.kosong{padding:20px 16px;color:var(--muted)}
+@media(max-width:520px){form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tugas Kuliah</h1>
+  <p class="sub" id="ringkasan"></p>
+
+  <form id="formTambah">
+    <input class="penuh" type="text" id="judul" placeholder="Apa tugasnya?" required maxlength="200">
+    <input type="text" id="matkul" placeholder="Mata kuliah" maxlength="100">
+    <input type="date" id="deadline" aria-label="Deadline">
+    <button class="btn penuh">Tambah tugas</button>
+  </form>
+
+  <h2>Belum selesai <small id="jmlBelum"></small></h2>
+  <ul id="listBelum"></ul>
+
+  <h2>Sudah selesai <small id="jmlSudah"></small></h2>
+  <ul id="listSudah"></ul>
+</main>
+
+<script>
+const KUNCI = 'tugas_kuliah';
+let tugas = [];
+
+try { tugas = JSON.parse(localStorage.getItem(KUNCI)) || []; } catch (e) { tugas = []; }
+
+function simpan() {
+  try { localStorage.setItem(KUNCI, JSON.stringify(tugas)); } catch (e) {}
+}
+
+function tglIndo(d) {
+  return new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function buatItem(t) {
+  const hariIni = new Date().toISOString().slice(0, 10);
+  const telat = !t.selesai && t.deadline && t.deadline < hariIni;
+
+  const li = document.createElement('li');
+  li.className = 'item' + (t.selesai ? ' done' : '');
+
+  const cek = document.createElement('button');
+  cek.className = 'cek';
+  cek.textContent = t.selesai ? '✔' : '';
+  cek.setAttribute('aria-label', t.selesai ? 'Tandai belum selesai' : 'Tandai selesai');
+  cek.onclick = () => { t.selesai = !t.selesai; simpan(); tampil(); };
+
+  const isi = document.createElement('div');
+  isi.className = 'isi';
+  const judul = document.createElement('span');
+  judul.className = 'judul';
+  judul.textContent = t.judul;
+  const meta = document.createElement('span');
+  meta.className = 'meta';
+  if (t.matkul) {
+    const m = document.createElement('span');
+    m.textContent = t.matkul;
+    meta.appendChild(m);
+  }
+  if (t.deadline) {
+    const d = document.createElement('span');
+    if (telat) d.className = 'telat';
+    d.textContent = 'Deadline ' + tglIndo(t.deadline) + (telat ? ' (terlambat)' : '');
+    meta.appendChild(d);
+  }
+  isi.append(judul, meta);
+
+  const hapus = document.createElement('button');
+  hapus.className = 'hapus';
+  hapus.textContent = 'Hapus';
+  hapus.setAttribute('aria-label', 'Hapus tugas');
+  hapus.onclick = () => {
+    if (confirm('Hapus tugas ini?')) {
+      tugas = tugas.filter(x => x.id !== t.id);
+      simpan(); tampil();
+    }
+  };
+
+  li.append(cek, isi, hapus);
+  return li;
+}
+
+function isiList(el, data, pesanKosong) {
+  el.innerHTML = '';
+  if (!data.length) {
+    const li = document.createElement('li');
+    li.className = 'kosong';
+    li.textContent = pesanKosong;
+    el.appendChild(li);
+    return;
+  }
+  data.forEach(t => el.appendChild(buatItem(t)));
+}
+
+function tampil() {
+  const belum = tugas.filter(t => !t.selesai).sort((a, b) => {
+    if (!a.deadline) return 1;
+    if (!b.deadline) return -1;
+    return a.deadline.localeCompare(b.deadline);
+  });
+  const sudah = tugas.filter(t => t.selesai).sort((a, b) => b.id - a.id);
+
+  document.getElementById('ringkasan').textContent =
+    belum.length + ' tugas belum selesai, ' + sudah.length + ' sudah selesai.';
+  document.getElementById('jmlBelum').textContent = '(' + belum.length + ')';
+  document.getElementById('jmlSudah').textContent = '(' + sudah.length + ')';
+
+  isiList(document.getElementById('listBelum'), belum, 'Tidak ada tugas yang tertunda. Tambahkan tugas baru di atas.');
+  isiList(document.getElementById('listSudah'), sudah, 'Belum ada tugas yang selesai.');
+}
+
+document.getElementById('formTambah').addEventListener('submit', e => {
+  e.preventDefault();
+  const judul = document.getElementById('judul').value.trim();
+  if (!judul) return;
+  tugas.push({
+    id: Date.now(),
+    judul,
+    matkul: document.getElementById('matkul').value.trim(),
+    deadline: document.getElementById('deadline').value,
+    selesai: false
+  });
+  simpan();
+  e.target.reset();
+  tampil();
+});
+
+tampil();
+</script>
+</body>
+</html>
